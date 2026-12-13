@@ -120,10 +120,44 @@ async function deleteTask(req,res) {
     }
 }
 
+async function getTaskStats(req,res) {
+    try {
+        const user = req.user._id
+        const now = new Date()
+        const nextWeek = new Date()
+        nextWeek.setDate(nextWeek.getDate() + 7)
+
+        const notDone = {$ne: 'completed'}
+
+        const [total, pending, inProgress, completed, overdue, upcoming] = await Promise.all([
+            Task.countDocuments({createdBy: user}),
+            Task.countDocuments({createdBy: user, status: 'pending'}),
+            Task.countDocuments({createdBy: user, status: 'in-progress'}),
+            Task.countDocuments({createdBy: user, status: 'completed'}),
+            Task.countDocuments({createdBy: user, status: notDone, dueDate: {$lt: now}}).populate('category', 'name color').sort({dueDate: 1}).limit(5)
+        ])
+
+        const completionRate = total ? Math.round((completed / total) * 100) : 0
+
+        res.json({
+            total,
+            pending,
+            inProgress,
+            completed,
+            overdue,
+            completionRate,
+            upcoming
+        })
+    } catch (err) {
+        return res.status(500).json({message: err.message})
+    }
+}
+
 module.exports = {
     createTask, 
     getTasks,
     getTaskById,
     updateTask,
-    deleteTask
+    deleteTask,
+    getTaskStats
 }

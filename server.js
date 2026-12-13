@@ -9,6 +9,7 @@ const connectToDB = require('./config/db.js')
 
 // Routes Import
 const authRoutes = require('./routes/auth.routes')
+const categoryRoutes = require('./routes/category.routes.js')
 
 
 // Middleware
@@ -24,6 +25,7 @@ app.use(morgan('dev'))
 
 // Routes
 app.use('/auth',authRoutes)
+app.use('/api/categories', categoryRoutes)
 
 
 

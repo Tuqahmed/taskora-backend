@@ -4,14 +4,15 @@ const jwt = require("jsonwebtoken");
 
 async function signUp(req, res) {
   try {
-    const { username, password } = req.body;
+    const { username, email, password } = req.body;
 
     // Validation
-    if (!username || !password) return res.status(400).json({message: "Username and password are required.",});
+    if (!username || !email || !password) return res.status(400).json({message: "Username, email, and password are required.",});
     if (password.length < 6) return res.status(400).json({message: "Password must be more than 6 characters",});
 
     const user = await User.create({
       username,
+      email,
       hashedPassword: await bcrypt.hash(password, 12),
     });
 
@@ -19,7 +20,7 @@ async function signUp(req, res) {
 
     res
       .status(201)
-      .json({ username: user.username, _id, createdAt, updatedAt });
+      .json({ username: user.username, email: user.email, _id, createdAt, updatedAt });
   } catch (err) {
     console.log(err);
     if (err.name === "ValidationError") {

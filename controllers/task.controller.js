@@ -37,7 +37,18 @@ async function createTask(req,res) {
 
 async function getTasks(req,res) {
     try {
-        const tasks = await Task.find({createdBy: req.user._id}).populate("category", "name color").sort({createdAt: -1})
+        const {search, status, priority, category} = req.query
+        const filter = {createdBy: req.user._id}
+
+        if (search){
+            filter.title = {$regex: search, $options: "i"}
+        }
+
+        if(status) filter.status = status
+        if(priority) filter.priority = priority
+        if(category) filter.category = category
+
+        const tasks = await Task.find(filter).populate("category", "name color").sort({createdAt: -1})
 
         res.json(tasks)
     } catch (err) {

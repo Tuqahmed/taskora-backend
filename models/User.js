@@ -9,9 +9,17 @@ const userSchema = new mongoose.Schema(
       trim: true,
       lowercase:true
     },
+    email: {
+      type: String,
+      required: true,
+      unique: true,
+      lowercase: true,
+      trim: true
+    },
     hashedPassword: {
       type: String,
-      required: true
+      required: true,
+      minlength: 6
     },
   },
   { timestamps: true },

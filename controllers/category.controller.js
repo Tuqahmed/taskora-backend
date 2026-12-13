@@ -51,8 +51,31 @@ async function updateCategory(req,res) {
     }
 }
 
+async function deleteCategory(req,res) {
+    try {
+        const category = await Category.findOneAndDelete({
+            _id: req.params.id, 
+            user: req.user._id
+        })
+
+        if(!category){
+            return res.status(404).json({message: 'category not found'})
+        }
+
+        await Task.updateMany(
+            {category: category._id},
+            {$unset: {category: ""}}
+        )
+
+        res.json({message: 'category deleted'})
+    } catch (err) {
+        return res.status(500).json({message: err.message})
+    }
+}
+
 module.exports = {
     createCategory,
     getCategories,
-    updateCategory
+    updateCategory,
+    deleteCategory
 }

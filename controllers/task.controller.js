@@ -35,6 +35,35 @@ async function createTask(req,res) {
     }
 }
 
+async function getTasks(req,res) {
+    try {
+        const tasks = await Task.find({createdBy: req.user._id}).populate("category", "name color").sort({createdAt: -1})
+
+        res.json(tasks)
+    } catch (err) {
+        return res.status(500).json({message: err.message})
+    }
+}
+
+async function getTaskById(req,res) {
+    try {
+        const task = await Task.findOne({
+            _id: req.params.id,
+            createdBy: req.params._id
+        }).populate("category", "name color")
+
+        if(!task){
+            return res.status(404).json({message:'Task not found'})
+        }
+
+        res.json(task)
+    } catch (err) {
+        return res.status(500).json({message: err.message})
+    }
+}
+
 module.exports = {
-    createTask
+    createTask, 
+    getTasks,
+    getTaskById
 }

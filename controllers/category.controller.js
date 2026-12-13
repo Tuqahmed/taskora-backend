@@ -33,7 +33,26 @@ async function getCategories(req,res) {
     }
 }
 
+async function updateCategory(req,res) {
+    try {
+        const category = await Category.findOneAndUpdate(
+            {_id: req.params.id, user: req.user._id},
+            {name: req.body.name, color: req.body.color},
+            {new: true, runValidators: true}
+        )
+
+        if(!category){
+            return res.status(404).json({message: 'category not found'})
+        }
+
+        res.json(category)
+    } catch (err) {
+        return res.status(500).json({message: err.message})
+    }
+}
+
 module.exports = {
     createCategory,
-    getCategories
+    getCategories,
+    updateCategory
 }

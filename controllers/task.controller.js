@@ -60,7 +60,7 @@ async function getTaskById(req,res) {
     try {
         const task = await Task.findOne({
             _id: req.params.id,
-            createdBy: req.params._id
+            createdBy: req.user._id
         }).populate("category", "name color")
 
         if(!task){

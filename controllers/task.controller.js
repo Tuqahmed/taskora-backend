@@ -134,7 +134,12 @@ async function getTaskStats(req,res) {
             Task.countDocuments({createdBy: user, status: 'pending'}),
             Task.countDocuments({createdBy: user, status: 'in-progress'}),
             Task.countDocuments({createdBy: user, status: 'completed'}),
-            Task.countDocuments({createdBy: user, status: notDone, dueDate: {$lt: now}}).populate('category', 'name color').sort({dueDate: 1}).limit(5)
+            Task.countDocuments({createdBy: user, status: notDone, dueDate: {$lt: now}}),
+            Task.find({
+                createdBy: user,
+                status: notDone,
+                dueDate: {$gte: now, $lte: nextWeek}
+            }).populate('category', 'name color').sort({dueDate: 1}).limit(5)
         ])
 
         const completionRate = total ? Math.round((completed / total) * 100) : 0

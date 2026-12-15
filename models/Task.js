@@ -46,7 +46,7 @@ const taskSchema = new mongoose.Schema({
         type: Date,
         default: null
     },
-    CompletedBy: {
+    completedBy: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'User',
         default: null

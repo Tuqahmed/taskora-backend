@@ -11,6 +11,7 @@ const connectToDB = require('./config/db.js')
 const authRoutes = require('./routes/auth.routes')
 const categoryRoutes = require('./routes/category.routes.js')
 const taskRoutes = require('./routes/task.router.js')
+const workspaceRoutes = require('./routes/workspace.routes.js')
 
 
 // Middleware
@@ -28,6 +29,7 @@ app.use(morgan('dev'))
 app.use('/auth',authRoutes)
 app.use('/api/categories', categoryRoutes)
 app.use('/api/tasks', taskRoutes)
+app.use('/api/workspaces', workspaceRoutes)
 
 
 

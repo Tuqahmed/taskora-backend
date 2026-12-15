@@ -8,5 +8,7 @@ router.post('/', verifyToken, workspaceController.createWorkspace)
 router.get('/:id', verifyToken, requireMember, workspaceController.getWorkspaceById)
 router.put('/:id', verifyToken, requireMember, requireOwner, workspaceController.updateWorkspace)
 router.delete('/:id', verifyToken, requireMember, requireOwner, workspaceController.deleteWorkspace)
+router.post('/:id/members', verifyToken, requireMember, requireOwner, workspaceController.addMember)
+router.delete('/:id/members/userId', verifyToken, requireMember, workspaceController.removeMember)
 
 module.exports = router

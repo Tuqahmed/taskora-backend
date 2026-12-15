@@ -98,10 +98,40 @@ async function addMember(req,res) {
     }
 }
 
+async function removeMember(req,res) {
+    try{
+        const {userId} = req.params
+        const isSelf = userId === req.user._id.toString()
+        const isOwner = req.membership.role === 'owner'
+
+        if(!isOwner && !isSelf){
+            return res.status(403).json({message:'You are not allowed to do this action'})
+        }
+
+        if(userId === req.workspace.owner.toString()){
+            return res.status(400).json({message:"The owner can't be removed"})
+        }
+
+        const isMember = req.workspace.members.some((member)=> member.user.toString() === userId)
+        if(!isMember){
+            return res.status(404).json({message:'Member not found'})
+        }
+
+        req.workspace.members = req.workspace.member.filter((member)=> member.user.toString() !== userId)
+        await req.workspace.save()
+
+        res.json({message: isSelf ? 'You left the workspace' : 'Member removed'})
+    }catch (err) {
+        return res.status(500).json({message: err.message})
+    }
+}
+
 module.exports = {
     createWorkspace,
     getWorkspaces,
     getWorkspaceById,
     updateWorkspace,
-    deleteWorkspace
+    deleteWorkspace,
+    addMember,
+    removeMember
 }

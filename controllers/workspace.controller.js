@@ -1,5 +1,6 @@
 const Workspace = require('../models/Workspace')
 const User = require('../models/User')
+const Task = require('../models/Task')
 
 async function createWorkspace(req,res) {
     try {
@@ -62,6 +63,7 @@ async function updateWorkspace(req,res) {
 
 async function deleteWorkspace(req,res) {
     try {
+        await Task.deleteMany({workspace: req.workspace._id})
         await req.workspace.deleteOne()
 
         res.json({message: 'Workspace deleted'})
@@ -119,6 +121,10 @@ async function removeMember(req,res) {
 
         req.workspace.members = req.workspace.members.filter((member)=> member.user.toString() !== userId)
         await req.workspace.save()
+        await Task.updateMany(
+            {workspace: req.workspace._id, assignedTo: userId},
+            {$set: {assignedTo: null}}
+        )
 
         res.json({message: isSelf ? 'You left the workspace' : 'Member removed'})
     }catch (err) {

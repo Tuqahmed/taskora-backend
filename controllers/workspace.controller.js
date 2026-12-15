@@ -117,7 +117,7 @@ async function removeMember(req,res) {
             return res.status(404).json({message:'Member not found'})
         }
 
-        req.workspace.members = req.workspace.member.filter((member)=> member.user.toString() !== userId)
+        req.workspace.members = req.workspace.members.filter((member)=> member.user.toString() !== userId)
         await req.workspace.save()
 
         res.json({message: isSelf ? 'You left the workspace' : 'Member removed'})

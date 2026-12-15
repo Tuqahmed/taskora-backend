@@ -32,7 +32,47 @@ async function getWorkspaces(req,res) {
     }
 }
 
+async function getWorkspaceById(req,res) {
+    try {
+        await req.workspace.populate("members.user", "username email")
+
+        res.json(req.workspace)
+    } catch (err) {
+        return res.status(500).json({message: err.message})
+    }
+}
+
+async function updateWorkspace(req,res) {
+    try {
+        const {name} = req.body
+
+        if (!name || !name.trim()) {
+            return res.status(400).json({message:'Workspace name is required'})
+        }
+
+        req.workspace.name = name
+        await req.workspace.save()
+
+        res.json(req.workspace)
+    } catch (err) {
+        return res.status(500).json({message: err.message})
+    }
+}
+
+async function deleteWorkspace(req,res) {
+    try {
+        await req.workspace.deleteOne()
+
+        res.json({message: 'Workspace deleted'})
+    } catch (err) {
+        return res.status(500).json({message: err.message})
+    }
+}
+
 module.exports = {
     createWorkspace,
-    getWorkspaces
+    getWorkspaces,
+    getWorkspaceById,
+    updateWorkspace,
+    deleteWorkspace
 }

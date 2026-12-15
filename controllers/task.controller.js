@@ -1,33 +1,58 @@
 const Task = require('../models/Task')
 const Category = require('../models/Category')
+const {getTaskScope, findAccessibleTask} = require('../middleware/taskAccess')
+
+const populate = [
+    {path: 'category', select: 'name color'},
+    {path: 'assignedTo', select: 'username'},
+    {path: 'createdBy', select: 'username'}
+]
 
 async function createTask(req,res) {
     try {
-        const {title, description, priority, status, dueDate, category} = req.body
+        const {title, description, priority, status, dueDate, category, workspace, assignedTo} = req.body
 
         if (!title) {
             return res.status(400).json({message:'Task title is required'})
         }
 
-        if(category){
-            const mine = await Category.findOne({
-                _id: category,
-                user: req.user._id
-            })
-            if(!mine){
-                return res.status(400).json({message:'Invalid category'})
-            }
+        const scope = await getTaskScope(workspace, req.user._id)
+        if (!scope) {
+            return res.status(404).json({message:'Workspace not found'})
         }
 
-        const task = await Task.create({
+        const date = {
             title,
             description,
             priority,
             status,
             dueDate,
-            category,
             createdBy: req.user._id
-        })
+        }
+
+        if(workspace){
+            data.workspace = workspace
+
+            if(assignedTo){
+                const isMember = scope.workspace.members.some((member)=> member.user.toString() === assignedTo)
+                if (!isMember) {
+                    return res.status(400).json({message:'Assigned must be a workspace member'})
+                }
+                data.assignedTo = assignedTo
+            }
+        }else if(category){
+            const owned = await Category.findOne({
+                _id: category,
+                user: req.user._id
+            })
+            if(!owned){
+                return res.status(400).json({message:'Invalid category'})
+            }
+            data.category = category
+        }
+
+        const task = await Task.create(data)
+        await task.populate(populate)
 
         res.status(201).json(task)
     } catch (err) {
@@ -37,8 +62,14 @@ async function createTask(req,res) {
 
 async function getTasks(req,res) {
     try {
-        const {search, status, priority, category} = req.query
-        const filter = {createdBy: req.user._id}
+        const {search, status, priority, category, workspace, assignedTo} = req.query
+
+        const scope = await getTaskScope(workspace, req.user._id)
+        if (!scope) {
+            return res.status(404).json({message:'Workspace not found'})
+        }
+
+        const filter = {...scope.filter}
 
         if (search){
             filter.title = {$regex: search, $options: "i"}
@@ -47,8 +78,9 @@ async function getTasks(req,res) {
         if(status) filter.status = status
         if(priority) filter.priority = priority
         if(category) filter.category = category
+        if(workspace && assignedTo === 'me') filter.assignedTo = req.user._id
 
-        const tasks = await Task.find(filter).populate("category", "name color").sort({createdAt: -1})
+        const tasks = await Task.find(filter).populate(populate).sort({createdAt: -1})
 
         res.json(tasks)
     } catch (err) {

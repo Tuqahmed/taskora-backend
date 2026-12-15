@@ -5,7 +5,8 @@ const {getTaskScope, findAccessibleTask} = require('../middleware/taskAccess')
 const populate = [
     {path: 'category', select: 'name color'},
     {path: 'assignedTo', select: 'username'},
-    {path: 'createdBy', select: 'username'}
+    {path: 'createdBy', select: 'username'},
+    {path: 'completedBy', select: 'username'}
 ]
 
 async function createTask(req,res) {
@@ -28,6 +29,11 @@ async function createTask(req,res) {
             status,
             dueDate,
             createdBy: req.user._id
+        }
+
+        if(status === 'completed'){
+            data.completedAt = new Date()
+            data.completedBy = req.user._id
         }
 
         if(workspace){
@@ -112,8 +118,20 @@ async function updateTask(req,res) {
         const {task} = access
         const {category, assignedTo} = req.body
 
+        const prevStatus = task.status
+
         for (const field of ['title', 'description', 'priority', 'status', 'dueDate']){
             if(req.body[field] !== undefined) task[field] = req.body[field]
+        }
+
+        if(task.status !== prevStatus){
+            if(task.status === 'completed'){
+                task.completedAt = new Date()
+                task.completedBy = req.user._id
+            }else if(prevStatus === 'completed'){
+                task.completedAt = null
+                task.completedBy = null
+            }
         }
 
         if(task.workspace){

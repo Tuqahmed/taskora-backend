@@ -41,6 +41,15 @@ const taskSchema = new mongoose.Schema({
         type: mongoose.Schema.Types.ObjectId,
         ref: 'User',
         default: null
+    },
+    completedAt: {
+        type: Date,
+        default: null
+    },
+    CompletedBy: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+        default: null
     }
 }, {timestamps: true})
 

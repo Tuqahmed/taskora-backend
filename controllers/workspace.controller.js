@@ -26,7 +26,7 @@ async function getWorkspaces(req,res) {
     try {
         const workspaces = await Workspace.find({
             'members.user': req.user._id
-        }).sort({createdAt: -1})
+        }).populate('members.user', 'username email').sort({createdAt: -1})
 
         res.json(workspaces)
     } catch (err) {

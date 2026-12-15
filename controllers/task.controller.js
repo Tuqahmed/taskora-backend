@@ -21,7 +21,7 @@ async function createTask(req,res) {
             return res.status(404).json({message:'Workspace not found'})
         }
 
-        const date = {
+        const data = {
             title,
             description,
             priority,
@@ -36,7 +36,7 @@ async function createTask(req,res) {
             if(assignedTo){
                 const isMember = scope.workspace.members.some((member)=> member.user.toString() === assignedTo)
                 if (!isMember) {
-                    return res.status(400).json({message:'Assigned must be a workspace member'})
+                    return res.status(400).json({message:'Assignee must be a workspace member'})
                 }
                 data.assignedTo = assignedTo
             }
@@ -90,16 +90,13 @@ async function getTasks(req,res) {
 
 async function getTaskById(req,res) {
     try {
-        const task = await Task.findOne({
-            _id: req.params.id,
-            createdBy: req.user._id
-        }).populate("category", "name color")
-
-        if(!task){
+        const access = await findAccessibleTask(req.params.id, req.user._id)
+        if (!access) {
             return res.status(404).json({message:'Task not found'})
         }
 
-        res.json(task)
+        await access.task.populate(populate)
+        res.json(access.task)
     } catch (err) {
         return res.status(500).json({message: err.message})
     }
@@ -107,27 +104,43 @@ async function getTaskById(req,res) {
 
 async function updateTask(req,res) {
     try {
-        const {title, description, priority, status, dueDate, category} = req.body
+        const access = await findAccessibleTask(req.params.id, req.user._id)
+        if (!access) {
+            return res.status(404).json({message:'Task not found'})
+        }
 
-        if(category){
-            const mine = await Category.findOne({
-                _id: category,
-                user: req.user._id
-            })
-            if(!mine){
-                return res.status(400).json({message:'Invalid category'})
+        const {task} = access
+        const {category, assignedTo} = req.body
+
+        for (const field of ['title', 'description', 'priority', 'status', 'dueDate']){
+            if(req.body[field] !== undefined) task[field] = req.body[field]
+        }
+
+        if(task.workspace){
+            if(assignedTo !== undefined){
+                if(assignedTo){
+                    const isMember = access.workspace.members.some((member)=> member.user.toString() === assignedTo)
+                    if (!isMember) {
+                        return res.status(400).json({message:'Assignee must be a workspace member'})
+                    }
+                }
+                task.assignedTo = assignedTo || null
             }
+        }else if(category !== undefined){
+            if(category){
+                const owned = await Category.findOne({
+                    _id: category,
+                    user: req.user._id
+                })
+                if(!owned){
+                    return res.status(400).json({message:'Invalid category'})
+                }
+            }
+            task.category = category || null
         }
 
-        const task = await Task.findOneAndUpdate(
-            {_id: req.params.id, createdBy: req.user._id},
-            {title, description, priority, status, dueDate, category},
-            {new: true, runValidators: true}
-        ).populate("category", "name color")
-
-        if(!task){
-            return res.status(404).json({message: 'Task not found'})
-        }
+        await task.save()
+        await task.populate(populate)
 
         res.json(task)
     } catch (err) {
@@ -137,14 +150,19 @@ async function updateTask(req,res) {
 
 async function deleteTask(req,res) {
     try {
-        const task = await Task.findOneAndDelete({
-            _id: req.params.id, 
-            createdBy: req.user._id
-        })
-
-        if(!task){
-            return res.status(404).json({message: 'Task not found'})
+        const access = await findAccessibleTask(req.params.id, req.user._id)
+        if (!access) {
+            return res.status(404).json({message:'Task not found'})
         }
+
+        const {task, membership} = access
+        const isCreator = task.createdBy.toString() === req.user._id.toString()
+
+        if(task.workspace && membership.role !== 'owner' && !isCreator){
+            return res.status(403).json({message: 'You are not allowed to do this action'})
+        }
+
+        await task.deleteOne()
 
         res.json({message: 'Task deleted'})
     } catch (err) {
@@ -154,7 +172,12 @@ async function deleteTask(req,res) {
 
 async function getTaskStats(req,res) {
     try {
-        const user = req.user._id
+        const scope = await getTaskScope(req.query.workspace, req.user._id)
+        if (!scope) {
+            return res.status(404).json({message:'Workspace not found'})
+        }
+
+        const base = scope.filter
         const now = new Date()
         const nextWeek = new Date()
         nextWeek.setDate(nextWeek.getDate() + 7)
@@ -162,16 +185,16 @@ async function getTaskStats(req,res) {
         const notDone = {$ne: 'completed'}
 
         const [total, pending, inProgress, completed, overdue, upcoming] = await Promise.all([
-            Task.countDocuments({createdBy: user}),
-            Task.countDocuments({createdBy: user, status: 'pending'}),
-            Task.countDocuments({createdBy: user, status: 'in-progress'}),
-            Task.countDocuments({createdBy: user, status: 'completed'}),
-            Task.countDocuments({createdBy: user, status: notDone, dueDate: {$lt: now}}),
+            Task.countDocuments(base),
+            Task.countDocuments({...base, status: 'pending'}),
+            Task.countDocuments({...base, status: 'in-progress'}),
+            Task.countDocuments({...base, status: 'completed'}),
+            Task.countDocuments({...base, status: notDone, dueDate: {$lt: now}}),
             Task.find({
-                createdBy: user,
+                ...base,
                 status: notDone,
                 dueDate: {$gte: now, $lte: nextWeek}
-            }).populate('category', 'name color').sort({dueDate: 1}).limit(5)
+            }).populate(populate).sort({dueDate: 1}).limit(5)
         ])
 
         const completionRate = total ? Math.round((completed / total) * 100) : 0

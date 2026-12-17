@@ -37,8 +37,9 @@
 - Clear Error Handling with proper status codes
 - Search and filtering
 - Automated API tests
-- Role-based or ownership-based authorization
-- Any other features you want to highlight
+- Role-based authorization
+- Dashboard statistics
+- Team workspaces
 
 
 ## Project Structure
@@ -50,19 +51,24 @@
     ├── controllers/
     │   ├── auth.controller.js
     │   ├── category.controller.js
-    │   └── task.controller.js
+    │   ├── task.controller.js
+    │   └── workspace.controller.js
     ├── middleware/
     │   ├── rateLimiters.js
+    │   ├── taskAccess.js
     │   ├── validateObjectId.js
-    │   └── verifyToken.js
+    │   ├── verifyToken.js
+    │   └── workspace.js
     ├── models/
     │   ├── Category.js
     │   ├── Task.js
-    │   └── User.js
+    │   ├── User.js
+    │   └── Workspace.js
     ├── routes/
     │   ├── auth.routes.js
     │   ├── category.routes.js
-    │   └── task.router.js
+    │   ├── task.router.js
+    │   └── workspace.routes.js
     ├── .gitignore
     ├── package-lock.json
     ├── package.json
@@ -79,8 +85,6 @@
 | `middleware`  | Authentication, validation and error middleware |
 | `models`      | Mongoose schemas and models                     |
 | `routes`      | Express route definitions                       |
-| `tests`       | Automated tests                                 |
-| `app.js`      | Express application configuration               |
 | `server.js`   | Database connection and server startup          |
 
 ## Getting Started
@@ -149,6 +153,8 @@ http://localhost:3000
 | `color` | String   | Default: #c9a0a0    |
 | `user`  | ObjectId | Ref: User, required |
 
+Categories are personal. They are used on personal tasks only.
+
 ### Task
 
 | Field         | Type     | Notes                                               |
@@ -160,12 +166,38 @@ http://localhost:3000
 | `dueDate`     | Date     |                                                     |
 | `createdBy`   | ObjectId | Ref: User, required                                 |
 | `category`    | ObjectId | Ref: Category                                       |
+| `workspace`   | ObjectId | Ref: Workspace                                      |
+| `assignedTo`  | ObjectId | Ref: User                                           |
+| `completedAt` | Date     | Ref: Category                                       |
+| `completedBy` | ObjectId | Ref: User                                           |
 
+A task with no `workspace` is a personal task, visible only to its creator.
+
+### Workspace
+
+| Field     | Type     | Notes                                                         |
+|-----------|----------|---------------------------------------------------------------|
+| `name`    | String   | Required                                                      |
+| `owner`   | ObjectId | Ref: User, required                                           |
+| `members` | Array    | Each item has `user` (ref: User) and `role` (owner or member) |
+
+The owner is also stored in `members` with the role `owner`
+
+## Permissions
+
+| Action                                   | Owner                  | Member                  | Non-member |
+|------------------------------------------|------------------------|-------------------------|------------|
+| View the workspace and its tasks         | Yes                    | Yes                     | No         |
+| Create, edit, and assign workspace tasks | Yes                    | Yes                     | No         |
+| Delete a workspace task                  | Yes                    | Only tasks they created | No         |
+| Invite members                           | Yes                    | No                      | No         |
+| Remove other members                     | Yes                    | No                      | No         |
+| Leave the workspace                      | No (delete it instead) | Yes                     | No         |
+| Rename or delete the workspace           | Yes                    | No                      | No         |
 
 ## Entity Relationships
 
-Add your ERD image here:
-
+![ERD](./ERD.png)
 
 
 ## API Base URL
@@ -200,6 +232,18 @@ https://your-deployed-api.com
 | `POST`   | `/api/categories`     | Yes  | Create a category    |
 | `PUT`    | `/api/categories/:id` | Yes  | Update a category    |
 | `DELETE` | `/api/categories/:id` | Yes  | Delete a category    |
+
+### Workspace
+
+| Method   | Endpoint                              | Auth | Who can use it | Description                         |
+|----------|---------------------------------------|------|----------------|-------------------------------------|
+| `GET`    | `/api/workspaces`                     | Yes  | Any user       | List the workspaces you belong to   |
+| `POST`   | `/api/workspaces`                     | Yes  | Any user       | Create a workspace                  |
+| `GET`    | `/api/workspaces/:id`                 | Yes  | Members        | Get one workspace                   |
+| `PUT`    | `/api/workspaces/:id`                 | Yes  | Owner          | Rename a workspace                  |
+| `DELETE` | `/api/workspaces/:id`                 | Yes  | Owner          | Delete a workspace                  |
+| `PUT`    | `/api/workspaces/:id/members`         | Yes  | Owner          | Add a member by email               |
+| `DELETE` | `/api/workspaces/:id/members/:userId` | Yes  | OWner, member  | Remove a member, or leave workspace |
 
 ### Task
 
@@ -236,11 +280,13 @@ Tests should use a dedicated test database or an in-memory database.
 
 ## Future Enhancements
 
-- Task collaboration and sharing
-- Team workspaces
-- Notifications and reminders
+- Activity feed showing who created, updated, or completed tasks
+- Pending invitations with accept and decline
+- Transferring workspace ownership
+- Shared categories for workspaces
+- Subtasks
 - Recurring tasks
-- Calendar integration
+- Notifications and reminders
 - File attachments
 - Advanced productivity analytics
 - Password reset
